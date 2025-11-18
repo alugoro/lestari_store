@@ -1,42 +1,119 @@
 import { useEffect, useRef } from 'react';
-import anime from 'animejs/lib/anime.es.js';
+import anime from 'animejs'; // ✅ Import yang benar untuk Vite
 
 /**
- * Simple hook to animate a container and its children on mount.
- * Usage:
- *   const ref = useAnimeReveal();
- *   return <div ref={ref}>...</div>
+ * Custom hook untuk animasi reveal dengan Anime.js
+ * @param {Object} options - Opsi konfigurasi animasi
  */
-function useAnimeReveal({
-  translateY = [24, 0],
-  opacity = [0, 1],
-  delayStep = 40,
-  duration = 500,
-  easing = 'easeOutQuad',
-} = {}) {
-  const containerRef = useRef(null);
+export const useAnimeReveal = (options = {}) => {
+  const elementRef = useRef(null);
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
+    if (!elementRef.current) return;
 
-    const children = container.querySelectorAll(':scope > *');
-
-    anime.set(container, { opacity: 1 });
+    const defaultOptions = {
+      opacity: [0, 1],
+      translateY: [30, 0],
+      duration: 800,
+      easing: 'easeOutExpo',
+      delay: 0,
+    };
 
     anime({
-      targets: children.length ? children : container,
-      translateY,
-      opacity,
-      delay: anime.stagger(delayStep),
-      duration,
-      easing,
+      targets: elementRef.current,
+      ...defaultOptions,
+      ...options,
     });
-  }, [translateY, opacity, delayStep, duration, easing]);
+  }, []);
 
-  return containerRef;
-}
+  return elementRef;
+};
+
+/**
+ * Hook untuk animasi fade in
+ */
+export const useAnimeFadeIn = (delay = 0) => {
+  return useAnimeReveal({
+    opacity: [0, 1],
+    duration: 600,
+    delay,
+    easing: 'easeOutQuad',
+  });
+};
+
+/**
+ * Hook untuk animasi slide in dari kiri
+ */
+export const useAnimeSlideInLeft = (delay = 0) => {
+  return useAnimeReveal({
+    opacity: [0, 1],
+    translateX: [-50, 0],
+    duration: 700,
+    delay,
+    easing: 'easeOutCubic',
+  });
+};
+
+/**
+ * Hook untuk animasi slide in dari kanan
+ */
+export const useAnimeSlideInRight = (delay = 0) => {
+  return useAnimeReveal({
+    opacity: [0, 1],
+    translateX: [50, 0],
+    duration: 700,
+    delay,
+    easing: 'easeOutCubic',
+  });
+};
+
+/**
+ * Hook untuk animasi scale up
+ */
+export const useAnimeScaleUp = (delay = 0) => {
+  return useAnimeReveal({
+    opacity: [0, 1],
+    scale: [0.8, 1],
+    duration: 600,
+    delay,
+    easing: 'easeOutBack',
+  });
+};
+
+/**
+ * Hook untuk animasi stagger (multiple elements)
+ */
+export const useAnimeStagger = (selector, options = {}) => {
+  useEffect(() => {
+    const elements = document.querySelectorAll(selector);
+    if (elements.length === 0) return;
+
+    const defaultOptions = {
+      opacity: [0, 1],
+      translateY: [30, 0],
+      duration: 800,
+      delay: anime.stagger(100), // 100ms delay per item
+      easing: 'easeOutExpo',
+    };
+
+    anime({
+      targets: elements,
+      ...defaultOptions,
+      ...options,
+    });
+  }, [selector]);
+};
+
+/**
+ * Function untuk trigger manual animation
+ */
+export const triggerAnime = (target, options = {}) => {
+  return anime({
+    targets: target,
+    duration: 600,
+    easing: 'easeOutExpo',
+    ...options,
+  });
+};
 
 export default useAnimeReveal;
-
-
