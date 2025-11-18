@@ -16,21 +16,49 @@ class UserController extends Controller
      */
     public function index(Request $request)
     {
+        $request->merge([
+            'role' => $request->filled('role') ? $request->role : null,
+            'search' => $request->filled('search') ? $request->search : null,
+            'is_active' => $request->has('is_active') && $request->is_active !== '' ? $request->is_active : null,
+            'per_page' => $request->filled('per_page') ? (int) $request->per_page : null,
+            'sort_by' => $request->filled('sort_by') ? $request->sort_by : null,
+            'sort_order' => $request->filled('sort_order') ? $request->sort_order : null,
+        ]);
+
+        $validator = Validator::make($request->all(), [
+            'role' => 'nullable|in:admin,owner,kasir',
+            'is_active' => 'nullable|boolean',
+            'search' => 'nullable|string',
+            'sort_by' => 'nullable|in:name,email,role,is_active,created_at',
+            'sort_order' => 'nullable|in:asc,desc',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Filter tidak valid',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $filters = $validator->validated();
+
         $query = User::query();
 
         // Filter by role
-        if ($request->has('role')) {
-            $query->where('role', $request->role);
+        if (!empty($filters['role'] ?? null)) {
+            $query->where('role', $filters['role']);
         }
 
         // Filter by active status
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
+        if (!is_null($filters['is_active'] ?? null)) {
+            $query->where('is_active', (bool) $filters['is_active']);
         }
 
         // Search by name or email
-        if ($request->has('search')) {
-            $search = $request->search;
+        if (!empty($filters['search'] ?? null)) {
+            $search = $filters['search'];
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                   ->orWhere('email', 'like', "%{$search}%");
@@ -38,12 +66,12 @@ class UserController extends Controller
         }
 
         // Sort
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = $filters['per_page'] ?? 15;
         $users = $query->paginate($perPage);
 
         // Hide password dari response

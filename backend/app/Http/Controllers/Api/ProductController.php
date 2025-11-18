@@ -15,21 +15,52 @@ class ProductController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Product::with('productType'); // <-- Pastikan ada ini
+        // Normalize and validate filter parameters
+        $isActiveValue = null;
+        if ($request->filled('is_active')) {
+            $isActiveValue = filter_var($request->is_active, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        }
+        
+        $request->merge([
+            'product_type_id' => $request->filled('product_type_id') ? $request->product_type_id : null,
+            'is_active' => $isActiveValue,
+            'search' => $request->filled('search') ? $request->search : null,
+            'per_page' => $request->filled('per_page') ? (int) $request->per_page : null,
+        ]);
+
+        $validator = Validator::make($request->all(), [
+            'product_type_id' => 'nullable|exists:product_types,id',
+            'is_active' => 'nullable|boolean',
+            'search' => 'nullable|string',
+            'sort_by' => 'nullable|in:name,code,price_per_unit,current_stock,created_at',
+            'sort_order' => 'nullable|in:asc,desc',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Filter tidak valid',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $filters = $validator->validated();
+        $query = Product::with('productType');
 
         // Filter by product type
-        if ($request->has('product_type_id')) {
-            $query->where('product_type_id', $request->product_type_id);
+        if (!empty($filters['product_type_id'] ?? null)) {
+            $query->where('product_type_id', $filters['product_type_id']);
         }
 
         // Filter by active status
-        if ($request->has('is_active')) {
-            $query->where('is_active', $request->is_active);
+        if (!is_null($filters['is_active'] ?? null)) {
+            $query->where('is_active', (bool) $filters['is_active']);
         }
 
         // Search by name or code
-        if ($request->has('search')) {
-            $search = $request->search;
+        if (!empty($filters['search'] ?? null)) {
+            $search = $filters['search'];
             $query->where(function($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
                 ->orWhere('code', 'like', "%{$search}%");
@@ -37,12 +68,12 @@ class ProductController extends Controller
         }
 
         // Sort by
-        $sortBy = $request->get('sort_by', 'created_at');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = $filters['per_page'] ?? 15;
         $products = $query->paginate($perPage);
 
         return response()->json([

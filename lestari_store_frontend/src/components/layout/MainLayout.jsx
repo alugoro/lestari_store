@@ -97,11 +97,11 @@ function MainLayout() {
   const NavItem = ({ item, mobile = false }) => {
     const isActive = location.pathname === item.path;
     const baseClass = mobile
-      ? 'flex items-center space-x-3 px-4 py-3 rounded-lg transition-all'
-      : 'flex items-center space-x-3 px-4 py-3 rounded-lg transition-all';
+      ? 'flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200'
+      : 'flex items-center space-x-3 px-4 py-3 rounded-xl transition-all duration-200';
     const activeClass = isActive
-      ? 'bg-blue-100 text-blue-600'
-      : 'text-gray-700 hover:bg-gray-100';
+      ? 'bg-linear-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/30 scale-[1.02]'
+      : 'text-gray-700 hover:bg-gray-100/80 hover:scale-[1.01]';
 
     return (
       <Link
@@ -109,54 +109,56 @@ function MainLayout() {
         className={`${baseClass} ${activeClass}`}
         onClick={() => mobile && setIsMobileMenuOpen(false)}
       >
-        {item.icon}
-        <span className="font-medium">{item.name}</span>
+        <div className={isActive ? 'text-white' : 'text-gray-600'}>
+          {item.icon}
+        </div>
+        <span className={`font-semibold ${isActive ? 'text-white' : 'text-gray-700'}`}>{item.name}</span>
       </Link>
     );
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-linear-to-br from-gray-50 via-blue-50/30 to-purple-50/30">
       {/* Sidebar Desktop */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col">
-        <div className="flex flex-col grow bg-white border-r border-gray-200 pt-5 pb-4 overflow-y-auto">
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-72 lg:flex-col">
+        <div className="flex flex-col grow bg-white/80 backdrop-blur-xl border-r border-gray-200/50 shadow-xl pt-6 pb-4 overflow-y-auto scrollbar-thin">
           {/* Logo */}
-          <div className="flex items-center shrink-0 px-4 mb-5">
+          <div className="flex items-center shrink-0 px-6 mb-8">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-linear-to-br from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
-                <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-12 h-12 bg-linear-to-br from-blue-500 via-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                 </svg>
               </div>
               <div>
-                <h1 className="text-xl font-bold text-gray-800">Lestari Store</h1>
-                <p className="text-xs text-gray-500 capitalize">{user?.role}</p>
+                <h1 className="text-xl font-bold bg-linear-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">Lestari Store</h1>
+                <p className="text-xs text-gray-500 capitalize font-medium">{user?.role}</p>
               </div>
             </div>
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-2 space-y-1">
+          <nav className="flex-1 px-3 space-y-1">
             {menuItems.map((item) => (
               <NavItem key={item.path} item={item} />
             ))}
           </nav>
 
           {/* User Info */}
-          <div className="shrink-0 flex border-t border-gray-200 p-4">
+          <div className="shrink-0 border-t border-gray-200/50 p-4 bg-linear-to-r from-gray-50/50 to-blue-50/30 rounded-t-2xl">
             <div className="flex items-center w-full">
               <div className="shrink-0">
-                <div className="w-10 h-10 bg-linear-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                <div className="w-12 h-12 bg-linear-to-br from-blue-500 via-blue-600 to-purple-600 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-blue-500/30">
                   {user?.name?.charAt(0).toUpperCase()}
                 </div>
               </div>
-              <div className="ml-3 flex-1">
-                <p className="text-sm font-medium text-gray-700">{user?.name}</p>
-                <p className="text-xs text-gray-500">{user?.email}</p>
+              <div className="ml-3 flex-1 min-w-0">
+                <p className="text-sm font-semibold text-gray-800 truncate">{user?.name}</p>
+                <p className="text-xs text-gray-500 truncate">{user?.email}</p>
               </div>
               <button
                 onClick={handleLogout}
-                className="ml-2 p-2 text-gray-400 hover:text-red-600 transition-colors"
+                className="ml-2 p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
                 title="Logout"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -262,7 +264,7 @@ function MainLayout() {
       </div>
 
       {/* Main Content */}
-      <main className="lg:pl-64">
+      <main className="lg:pl-72">
         <div className="p-4 md:p-6 lg:p-8">
           <Outlet />
         </div>

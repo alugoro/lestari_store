@@ -1,581 +1,288 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Calendar, Filter, X, Eye, FileText, TrendingUp, DollarSign } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import transactionService from '../../services/transactionsService';
+import { formatCurrency, formatNumber } from '../../utils/formatCurrency';
 
-const Transactions = () => {
+function Transactions() {
   const [transactions, setTransactions] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [summary, setSummary] = useState(null);
   const [filters, setFilters] = useState({
+    search: '',
     start_date: '',
     end_date: '',
     user_id: '',
     payment_method: '',
-    today: false
-  });
-  const [showFilters, setShowFilters] = useState(false);
-  const [selectedTransaction, setSelectedTransaction] = useState(null);
-  const [todaySummary, setTodaySummary] = useState({
-    total_transactions: 0,
-    total_sales: 0,
-    total_profit: 0,
-    cash_sales: 0,
-    transfer_sales: 0
+    today: false,
   });
   const [pagination, setPagination] = useState({
     current_page: 1,
-    last_page: 1,
     per_page: 15,
-    total: 0
+    total: 0,
   });
+  const [showDetailModal, setShowDetailModal] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
 
-  const API_URL = 'http://localhost:8000/api';
-  const token = localStorage.getItem('token');
-
+  // Fetch transactions
   useEffect(() => {
     fetchTransactions();
-    fetchTodaySummary();
-  }, [filters, search, pagination.current_page]);
+  }, [filters, pagination.current_page]);
+
+  // Fetch summary
+  useEffect(() => {
+    fetchSummary();
+  }, []);
 
   const fetchTransactions = async () => {
-    setLoading(true);
     try {
-      const params = new URLSearchParams({
+      setLoading(true);
+      // Clean up params - remove empty strings
+      const params = {
         page: pagination.current_page,
         per_page: pagination.per_page,
-        search,
-        ...filters
-      });
-
-      // Remove empty filters
-      Object.keys(filters).forEach(key => {
-        if (!filters[key] && filters[key] !== true) {
-          params.delete(key);
-        }
-      });
-
-      const response = await fetch(`${API_URL}/transactions?${params}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          setTransactions(result.data.data);
-          setPagination({
-            current_page: result.data.current_page,
-            last_page: result.data.last_page,
-            per_page: result.data.per_page,
-            total: result.data.total
-          });
-        }
+      };
+      
+      if (filters.search && filters.search.trim() !== '') {
+        params.search = filters.search;
       }
+      if (filters.start_date && filters.start_date !== '') {
+        params.start_date = filters.start_date;
+      }
+      if (filters.end_date && filters.end_date !== '') {
+        params.end_date = filters.end_date;
+      }
+      if (filters.user_id && filters.user_id !== '') {
+        params.user_id = filters.user_id;
+      }
+      if (filters.payment_method && filters.payment_method !== '') {
+        params.payment_method = filters.payment_method;
+      }
+      if (filters.today) {
+        params.today = true;
+      }
+      
+      const response = await transactionService.getTransactions(params);
+      setTransactions(response.data.data || []);
+      setPagination({
+        current_page: response.data.current_page,
+        per_page: response.data.per_page,
+        total: response.data.total,
+      });
     } catch (error) {
-      console.error('Error fetching transactions:', error);
+      console.error('Fetch transactions error:', error);
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchTodaySummary = async () => {
+  const fetchSummary = async () => {
     try {
-      const response = await fetch(`${API_URL}/transactions/today-summary`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          setTodaySummary(result.data);
-        }
-      }
+      const response = await transactionService.getTodaySummary();
+      setSummary(response.data);
     } catch (error) {
-      console.error('Error fetching summary:', error);
+      console.error('Fetch summary error:', error);
     }
   };
 
-  const fetchTransactionDetail = async (id) => {
-    try {
-      const response = await fetch(`${API_URL}/transactions/${id}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
+  const handleFilterChange = (key, value) => {
+    setFilters({ ...filters, [key]: value });
+    setPagination({ ...pagination, current_page: 1 }); // Reset to page 1
+  };
 
-      if (response.ok) {
-        const result = await response.json();
-        if (result.success) {
-          setSelectedTransaction(result.data);
-        }
-      }
+  const handleViewDetail = async (transaction) => {
+    try {
+      const response = await transactionService.getTransaction(transaction.id);
+      setSelectedTransaction(response.data);
+      setShowDetailModal(true);
     } catch (error) {
-      console.error('Error fetching transaction detail:', error);
+      console.error('Fetch transaction detail error:', error);
     }
   };
 
-  const formatCurrency = (amount) => {
-    return new Intl.NumberFormat('id-ID', {
-      style: 'currency',
-      currency: 'IDR',
-      minimumFractionDigits: 0
-    }).format(amount || 0);
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleString('id-ID', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
-
-  const handleSearch = (e) => {
-    if (e) e.preventDefault();
-    setPagination({ ...pagination, current_page: 1 });
-  };
-
-  const applyFilters = () => {
-    setPagination({ ...pagination, current_page: 1 });
-    setShowFilters(false);
-  };
-
-  const clearFilters = () => {
-    setFilters({
-      start_date: '',
-      end_date: '',
-      user_id: '',
-      payment_method: '',
-      today: false
-    });
-    setSearch('');
-    setPagination({ ...pagination, current_page: 1 });
-  };
-
-  const toggleTodayFilter = () => {
-    setFilters({ 
-      ...filters, 
-      today: !filters.today,
-      start_date: '',
-      end_date: ''
-    });
-  };
-
-  const getPaymentMethodBadge = (method) => {
-    const styles = {
-      cash: 'bg-green-100 text-green-800',
-      transfer: 'bg-blue-100 text-blue-800'
-    };
-    return styles[method] || 'bg-gray-100 text-gray-800';
-  };
-
-  const getPaymentMethodLabel = (method) => {
-    const labels = {
-      cash: 'Tunai',
-      transfer: 'Transfer'
-    };
-    return labels[method] || method;
-  };
+  const totalPages = Math.ceil(pagination.total / pagination.per_page);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-3xl font-bold text-gray-900">Transaksi</h1>
-          <p className="text-gray-600 mt-1">Kelola dan pantau semua transaksi penjualan</p>
+        <div className="mb-8">
+          <h1 className="text-4xl font-bold bg-linear-to-r from-gray-800 via-blue-700 to-purple-700 bg-clip-text text-transparent mb-2">Transaksi</h1>
+          <p className="text-gray-600 text-lg">Kelola dan pantau semua transaksi toko</p>
         </div>
 
-        {/* Summary Cards - Today */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-          <div className="bg-linear-to-br from-blue-500 to-blue-600 rounded-lg shadow p-6 text-white">
-            <div className="flex items-center gap-3 mb-2">
-              <FileText className="w-8 h-8 opacity-80" />
-              <p className="text-sm opacity-90">Transaksi Hari Ini</p>
+        {/* Summary Cards */}
+        {summary && (
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-gray-200/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Total Transaksi Hari Ini</h3>
+              <p className="text-3xl font-bold bg-linear-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{summary.total_transactions}</p>
             </div>
-            <p className="text-3xl font-bold">{todaySummary.total_transactions}</p>
-          </div>
-          
-          <div className="bg-linear-to-br from-green-500 to-green-600 rounded-lg shadow p-6 text-white">
-            <div className="flex items-center gap-3 mb-2">
-              <DollarSign className="w-8 h-8 opacity-80" />
-              <p className="text-sm opacity-90">Penjualan Hari Ini</p>
+            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-gray-200/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Total Penjualan</h3>
+              <p className="text-3xl font-bold bg-linear-to-r from-green-600 to-emerald-700 bg-clip-text text-transparent">{formatCurrency(summary.total_sales)}</p>
             </div>
-            <p className="text-2xl font-bold">{formatCurrency(todaySummary.total_sales)}</p>
-          </div>
-          
-          <div className="bg-linear-to-br from-purple-500 to-purple-600 rounded-lg shadow p-6 text-white">
-            <div className="flex items-center gap-3 mb-2">
-              <TrendingUp className="w-8 h-8 opacity-80" />
-              <p className="text-sm opacity-90">Profit Hari Ini</p>
+            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-gray-200/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Total Profit</h3>
+              <p className="text-3xl font-bold bg-linear-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">{formatCurrency(summary.total_profit)}</p>
             </div>
-            <p className="text-2xl font-bold">{formatCurrency(todaySummary.total_profit)}</p>
-          </div>
-          
-          <div className="bg-linear-to-br from-orange-500 to-orange-600 rounded-lg shadow p-6 text-white">
-            <div className="flex items-center gap-3 mb-2">
-              <div className="text-sm opacity-90">Tunai / Transfer</div>
+            <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-gray-200/50 hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+              <h3 className="text-sm font-medium text-gray-600 mb-2">Cash vs Transfer</h3>
+              <div className="space-y-1 text-sm">
+                <p className="text-gray-700"><span className="font-semibold">Cash:</span> {formatCurrency(summary.cash_sales)}</p>
+                <p className="text-gray-700"><span className="font-semibold">Transfer:</span> {formatCurrency(summary.transfer_sales)}</p>
+              </div>
             </div>
-            <p className="text-lg font-bold">
-              {formatCurrency(todaySummary.cash_sales)}
-            </p>
-            <p className="text-sm opacity-90 mt-1">
-              {formatCurrency(todaySummary.transfer_sales)}
-            </p>
           </div>
-        </div>
+        )}
 
-        {/* Search and Filters */}
-        <div className="bg-white rounded-lg shadow mb-6">
-          <div className="p-4 border-b border-gray-200">
-            <div className="flex gap-3">
-              <div className="flex-1 flex gap-2">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                  <input
-                    type="text"
-                    placeholder="Cari kode transaksi..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyPress={(e) => e.key === 'Enter' && handleSearch(e)}
-                    className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  />
-                </div>
-                <button
-                  onClick={handleSearch}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-                >
-                  Cari
-                </button>
-              </div>
-              
-              <button
-                onClick={toggleTodayFilter}
-                className={`px-4 py-2 rounded-lg transition flex items-center gap-2 ${
-                  filters.today 
-                    ? 'bg-blue-600 text-white' 
-                    : 'border border-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                <Calendar className="w-5 h-5" />
-                Hari Ini
-              </button>
-              
-              <button
-                onClick={() => setShowFilters(!showFilters)}
-                className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition flex items-center gap-2"
-              >
-                <Filter className="w-5 h-5" />
-                Filter
-              </button>
-            </div>
+        {/* Filters */}
+        <div className="bg-white/80 backdrop-blur-sm p-6 rounded-2xl shadow-lg border border-gray-200/50 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <input
+              type="text"
+              placeholder="Cari kode transaksi..."
+              value={filters.search}
+              onChange={(e) => handleFilterChange('search', e.target.value)}
+              className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+            />
+            <input
+              type="date"
+              placeholder="Tanggal Mulai"
+              value={filters.start_date}
+              onChange={(e) => handleFilterChange('start_date', e.target.value)}
+              className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+            />
+            <input
+              type="date"
+              placeholder="Tanggal Akhir"
+              value={filters.end_date}
+              onChange={(e) => handleFilterChange('end_date', e.target.value)}
+              className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+            />
+            <select
+              value={filters.payment_method}
+              onChange={(e) => handleFilterChange('payment_method', e.target.value)}
+              className="border border-gray-300 rounded-lg px-3 py-2 focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">Semua Metode</option>
+              <option value="cash">Cash</option>
+              <option value="transfer">Transfer</option>
+            </select>
           </div>
-
-          {/* Filter Panel */}
-          {showFilters && (
-            <div className="p-4 border-b border-gray-200 bg-gray-50">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tanggal Mulai
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.start_date}
-                    onChange={(e) => setFilters({ ...filters, start_date: e.target.value, today: false })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Tanggal Akhir
-                  </label>
-                  <input
-                    type="date"
-                    value={filters.end_date}
-                    onChange={(e) => setFilters({ ...filters, end_date: e.target.value, today: false })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Metode Pembayaran
-                  </label>
-                  <select
-                    value={filters.payment_method}
-                    onChange={(e) => setFilters({ ...filters, payment_method: e.target.value })}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="">Semua</option>
-                    <option value="cash">Tunai</option>
-                    <option value="transfer">Transfer</option>
-                  </select>
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={applyFilters}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
-                >
-                  Terapkan Filter
-                </button>
-                <button
-                  onClick={clearFilters}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition"
-                >
-                  Reset
-                </button>
-              </div>
-            </div>
-          )}
+          <div className="mt-4">
+            <label className="flex items-center">
+              <input
+                type="checkbox"
+                checked={filters.today}
+                onChange={(e) => handleFilterChange('today', e.target.checked)}
+                className="mr-2"
+              />
+              Hanya Hari Ini
+            </label>
+          </div>
         </div>
 
         {/* Transactions Table */}
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Kode Transaksi
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Kasir
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Tanggal
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Total
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Profit
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Metode Bayar
-                  </th>
-                  <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Aksi
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {loading ? (
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-200/50 overflow-hidden">
+          {loading ? (
+            <div className="flex items-center justify-center h-64">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full table-auto">
+                <thead className="bg-gray-50">
                   <tr>
-                    <td colSpan="7" className="px-6 py-8 text-center text-gray-500">
-                      Memuat data...
-                    </td>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Kode</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">User</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Total</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Metode</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tanggal</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Aksi</th>
                   </tr>
-                ) : transactions.length === 0 ? (
-                  <tr>
-                    <td colSpan="7" className="px-6 py-8 text-center text-gray-500">
-                      Tidak ada transaksi
-                    </td>
-                  </tr>
-                ) : (
-                  transactions.map((transaction) => (
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {transactions.map((transaction) => (
                     <tr key={transaction.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="font-medium text-blue-600">
-                          {transaction.transaction_code}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-900">
-                          {transaction.user?.name || '-'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-gray-500">
-                          {formatDate(transaction.transaction_date)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-semibold text-gray-900">
-                          {formatCurrency(transaction.total_amount)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-semibold text-green-600">
-                          {formatCurrency(transaction.total_profit)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2 py-1 text-xs font-semibold rounded-full ${getPaymentMethodBadge(transaction.payment_method)}`}>
-                          {getPaymentMethodLabel(transaction.payment_method)}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-center">
+                      <td className="px-4 py-3 text-sm font-medium text-gray-900">{transaction.transaction_code}</td>
+                      <td className="px-4 py-3 text-sm text-gray-500">{transaction.user?.name}</td>
+                      <td className="px-4 py-3 text-sm text-gray-900">{formatCurrency(transaction.total_amount)}</td>
+                      <td className="px-4 py-3 text-sm text-gray-500 capitalize">{transaction.payment_method}</td>
+                      <td className="px-4 py-3 text-sm text-gray-500">{new Date(transaction.transaction_date).toLocaleDateString()}</td>
+                      <td className="px-4 py-3 text-sm">
                         <button
-                          onClick={() => fetchTransactionDetail(transaction.id)}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition inline-flex items-center gap-1"
-                          title="Lihat Detail"
+                          onClick={() => handleViewDetail(transaction)}
+                          className="text-blue-600 hover:text-blue-800"
                         >
-                          <Eye className="w-5 h-5" />
-                          <span className="text-sm">Detail</span>
+                          Detail
                         </button>
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination */}
-          {pagination.last_page > 1 && (
-            <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
-              <div className="text-sm text-gray-700">
-                Menampilkan {((pagination.current_page - 1) * pagination.per_page) + 1} - {Math.min(pagination.current_page * pagination.per_page, pagination.total)} dari {pagination.total} transaksi
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPagination({ ...pagination, current_page: pagination.current_page - 1 })}
-                  disabled={pagination.current_page === 1}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Sebelumnya
-                </button>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-gray-600">
-                    Halaman {pagination.current_page} dari {pagination.last_page}
-                  </span>
-                </div>
-                <button
-                  onClick={() => setPagination({ ...pagination, current_page: pagination.current_page + 1 })}
-                  disabled={pagination.current_page === pagination.last_page}
-                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  Selanjutnya
-                </button>
-              </div>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
 
-        {/* Transaction Detail Modal */}
-        {selectedTransaction && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg max-w-3xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6 border-b border-gray-200 flex justify-between items-center sticky top-0 bg-white">
-                <h2 className="text-xl font-bold text-gray-900">Detail Transaksi</h2>
-                <button
-                  onClick={() => setSelectedTransaction(null)}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+        {/* Pagination */}
+        <div className="flex justify-between items-center mt-6">
+          <p className="text-sm text-gray-500">
+            Menampilkan {transactions.length} dari {pagination.total} transaksi
+          </p>
+          <div className="flex space-x-2">
+            <button
+              disabled={pagination.current_page === 1}
+              onClick={() => setPagination({ ...pagination, current_page: pagination.current_page - 1 })}
+              className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="px-3 py-1">{pagination.current_page} / {totalPages}</span>
+            <button
+              disabled={pagination.current_page === totalPages}
+              onClick={() => setPagination({ ...pagination, current_page: pagination.current_page + 1 })}
+              className="px-3 py-1 border border-gray-300 rounded disabled:opacity-50"
+            >
+              Next
+            </button>
+          </div>
+        </div>
 
-              <div className="p-6">
-                {/* Transaction Info */}
-                <div className="grid grid-cols-2 gap-4 mb-6 bg-gray-50 p-4 rounded-lg">
-                  <div>
-                    <p className="text-sm text-gray-600">Kode Transaksi</p>
-                    <p className="font-semibold text-gray-900">{selectedTransaction.transaction_code}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Tanggal</p>
-                    <p className="font-semibold text-gray-900">{formatDate(selectedTransaction.transaction_date)}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Kasir</p>
-                    <p className="font-semibold text-gray-900">{selectedTransaction.user?.name}</p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-gray-600">Metode Pembayaran</p>
-                    <span className={`inline-block px-2 py-1 text-xs font-semibold rounded-full ${getPaymentMethodBadge(selectedTransaction.payment_method)}`}>
-                      {getPaymentMethodLabel(selectedTransaction.payment_method)}
-                    </span>
-                  </div>
-                  {selectedTransaction.notes && (
-                    <div className="col-span-2">
-                      <p className="text-sm text-gray-600">Catatan</p>
-                      <p className="text-gray-900">{selectedTransaction.notes}</p>
-                    </div>
-                  )}
+        {/* Detail Modal */}
+        {showDetailModal && selectedTransaction && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-xl p-6 max-w-4xl w-full max-h-[80vh] overflow-y-auto">
+              <h2 className="text-2xl font-bold mb-4">Detail Transaksi: {selectedTransaction.transaction_code}</h2>
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <p><strong>User:</strong> {selectedTransaction.user?.name}</p>
+                  <p><strong>Total:</strong> {formatCurrency(selectedTransaction.total_amount)}</p>
+                  <p><strong>Profit:</strong> {formatCurrency(selectedTransaction.total_profit)}</p>
+                  <p><strong>Metode:</strong> {selectedTransaction.payment_method}</p>
+                  <p><strong>Dibayar:</strong> {formatCurrency(selectedTransaction.paid_amount)}</p>
+                  <p><strong>Kembalian:</strong> {formatCurrency(selectedTransaction.change_amount)}</p>
                 </div>
-
-                {/* Items */}
-                <div className="mb-6">
-                  <h3 className="font-semibold text-gray-900 mb-3">Item Transaksi</h3>
-                  <div className="border border-gray-200 rounded-lg overflow-hidden">
-                    <table className="w-full">
-                      <thead className="bg-gray-50">
-                        <tr>
-                          <th className="px-4 py-2 text-left text-sm font-medium text-gray-700">Produk</th>
-                          <th className="px-4 py-2 text-right text-sm font-medium text-gray-700">Harga</th>
-                          <th className="px-4 py-2 text-center text-sm font-medium text-gray-700">Qty</th>
-                          <th className="px-4 py-2 text-right text-sm font-medium text-gray-700">Subtotal</th>
-                          <th className="px-4 py-2 text-right text-sm font-medium text-gray-700">Profit</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-gray-200">
-                        {selectedTransaction.items?.map((item) => (
-                          <tr key={item.id}>
-                            <td className="px-4 py-3">
-                              <div>
-                                <p className="text-sm font-medium text-gray-900">{item.product?.name}</p>
-                                {item.notes && (
-                                  <p className="text-xs text-gray-500 mt-1">Note: {item.notes}</p>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3 text-sm text-gray-600 text-right">{formatCurrency(item.unit_price)}</td>
-                            <td className="px-4 py-3 text-sm text-gray-600 text-center">
-                              {item.quantity} {item.product?.unit}
-                            </td>
-                            <td className="px-4 py-3 text-sm font-semibold text-gray-900 text-right">{formatCurrency(item.subtotal)}</td>
-                            <td className="px-4 py-3 text-sm font-semibold text-green-600 text-right">{formatCurrency(item.profit)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Summary */}
-                <div className="border-t border-gray-200 pt-4 space-y-2">
-                  <div className="flex justify-between text-lg font-bold border-t border-gray-200 pt-2">
-                    <span>Total</span>
-                    <span className="text-blue-600">{formatCurrency(selectedTransaction.total_amount)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Total Profit</span>
-                    <span className="font-semibold text-green-600">{formatCurrency(selectedTransaction.total_profit)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm border-t border-gray-200 pt-2">
-                    <span className="text-gray-600">Dibayar</span>
-                    <span className="font-semibold">{formatCurrency(selectedTransaction.paid_amount)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-gray-600">Kembalian</span>
-                    <span className="font-semibold">{formatCurrency(selectedTransaction.change_amount)}</span>
-                  </div>
-                </div>
+                <h3 className="text-lg font-semibold">Items:</h3>
+                <ul className="space-y-2">
+                  {selectedTransaction.items?.map((item) => (
+                    <li key={item.id} className="border p-2 rounded">
+                      {item.product?.name} - {formatNumber(item.quantity)} {item.product?.unit} x {formatCurrency(item.unit_price)} = {formatCurrency(item.subtotal)}
+                    </li>
+                  ))}
+                </ul>
               </div>
-
-              <div className="p-6 border-t border-gray-200 bg-gray-50">
-                <button
-                  onClick={() => setSelectedTransaction(null)}
-                  className="w-full px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition"
-                >
-                  Tutup
-                </button>
-              </div>
+              <button
+                onClick={() => setShowDetailModal(false)}
+                className="mt-4 bg-gray-200 text-gray-700 py-2 px-4 rounded hover:bg-gray-300"
+              >
+                Tutup
+              </button>
             </div>
           </div>
         )}
       </div>
     </div>
   );
-};
+}
 
 export default Transactions;

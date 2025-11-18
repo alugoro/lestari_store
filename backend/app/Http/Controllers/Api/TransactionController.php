@@ -19,43 +19,74 @@ class TransactionController extends Controller
      */
     public function index(Request $request)
     {
+        $request->merge([
+            'start_date' => $request->filled('start_date') ? $request->start_date : null,
+            'end_date' => $request->filled('end_date') ? $request->end_date : null,
+            'user_id' => $request->filled('user_id') ? $request->user_id : null,
+            'payment_method' => $request->filled('payment_method') ? $request->payment_method : null,
+            'today' => $request->has('today') ? $request->boolean('today') : null,
+            'per_page' => $request->filled('per_page') ? (int) $request->per_page : null,
+        ]);
+
+        $validator = Validator::make($request->all(), [
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date',
+            'today' => 'nullable|boolean',
+            'user_id' => 'nullable|exists:users,id',
+            'payment_method' => 'nullable|in:cash,transfer',
+            'search' => 'nullable|string',
+            'sort_by' => 'nullable|in:transaction_date,transaction_code,total_amount,total_profit',
+            'sort_order' => 'nullable|in:asc,desc',
+            'per_page' => 'nullable|integer|min:1|max:100',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Filter tidak valid',
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $filters = $validator->validated();
+
         $query = Transaction::with(['user:id,name,email', 'items.product']);
 
         // Filter by date range
-        if ($request->has('start_date')) {
-            $query->whereDate('transaction_date', '>=', $request->start_date);
+        if (!empty($filters['start_date'] ?? null)) {
+            $query->whereDate('transaction_date', '>=', $filters['start_date']);
         }
-        if ($request->has('end_date')) {
-            $query->whereDate('transaction_date', '<=', $request->end_date);
+        if (!empty($filters['end_date'] ?? null)) {
+            $query->whereDate('transaction_date', '<=', $filters['end_date']);
         }
 
         // Filter by today
-        if ($request->has('today') && $request->today == true) {
+        if ($request->boolean('today')) {
             $query->whereDate('transaction_date', Carbon::today());
         }
 
         // Filter by user (kasir)
-        if ($request->has('user_id')) {
-            $query->where('user_id', $request->user_id);
+        if (!empty($filters['user_id'] ?? null)) {
+            $query->where('user_id', $filters['user_id']);
         }
 
         // Filter by payment method
-        if ($request->has('payment_method')) {
-            $query->where('payment_method', $request->payment_method);
+        if (!empty($filters['payment_method'] ?? null)) {
+            $query->where('payment_method', $filters['payment_method']);
         }
 
         // Search by transaction code
-        if ($request->has('search')) {
-            $query->where('transaction_code', 'like', '%' . $request->search . '%');
+        if (!empty($filters['search'] ?? null)) {
+            $query->where('transaction_code', 'like', '%' . $filters['search'] . '%');
         }
 
         // Sort
-        $sortBy = $request->get('sort_by', 'transaction_date');
-        $sortOrder = $request->get('sort_order', 'desc');
+        $sortBy = $filters['sort_by'] ?? 'transaction_date';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
         $query->orderBy($sortBy, $sortOrder);
 
         // Pagination
-        $perPage = $request->get('per_page', 15);
+        $perPage = $filters['per_page'] ?? 15;
         $transactions = $query->paginate($perPage);
 
         return response()->json([

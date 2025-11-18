@@ -88,70 +88,86 @@ function Dashboard() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {/* Total Penjualan */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <div className="group bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-blue-500/10 border border-gray-200/50 p-6 hover:shadow-xl hover:shadow-blue-500/20 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-blue-500/5 rounded-full -mr-16 -mt-16"></div>
+          <div className="relative">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-14 h-14 bg-linear-to-br from-blue-500 to-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/30 group-hover:scale-110 transition-transform">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
             </div>
+            <p className="text-sm font-medium text-gray-600 mb-1">Total Penjualan</p>
+            <p className="text-3xl font-bold bg-linear-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">{formatCurrency(report.total_sales)}</p>
+            <p className="text-xs text-gray-500 mt-3 flex items-center gap-1">
+              <span className="w-2 h-2 bg-blue-500 rounded-full"></span>
+              {formatNumber(report.transaction_count)} transaksi
+            </p>
           </div>
-          <p className="text-sm text-gray-600 mb-1">Total Penjualan</p>
-          <p className="text-2xl font-bold text-gray-900">{formatCurrency(report.total_sales)}</p>
-          <p className="text-xs text-gray-500 mt-2">{formatNumber(report.transaction_count)} transaksi</p>
         </div>
 
         {/* Total Profit */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-              </svg>
+        <div className="group bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-green-500/10 border border-gray-200/50 p-6 hover:shadow-xl hover:shadow-green-500/20 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-green-500/5 rounded-full -mr-16 -mt-16"></div>
+          <div className="relative">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-14 h-14 bg-linear-to-br from-green-500 to-emerald-600 rounded-xl flex items-center justify-center shadow-lg shadow-green-500/30 group-hover:scale-110 transition-transform">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+                </svg>
+              </div>
             </div>
+            <p className="text-sm font-medium text-gray-600 mb-1">Total Profit</p>
+            <p className="text-3xl font-bold bg-linear-to-r from-green-600 to-emerald-700 bg-clip-text text-transparent">{formatCurrency(report.total_profit)}</p>
+            <p className="text-xs text-gray-500 mt-3 flex items-center gap-1">
+              <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+              {report.total_sales > 0 
+                ? `${((report.total_profit / report.total_sales) * 100).toFixed(1)}% margin`
+                : '0% margin'
+              }
+            </p>
           </div>
-          <p className="text-sm text-gray-600 mb-1">Total Profit</p>
-          <p className="text-2xl font-bold text-green-600">{formatCurrency(report.total_profit)}</p>
-          <p className="text-xs text-gray-500 mt-2">
-            {report.total_sales > 0 
-              ? `${((report.total_profit / report.total_sales) * 100).toFixed(1)}% margin`
-              : '0% margin'
-            }
-          </p>
         </div>
 
         {/* Cash */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
+        <div className="group bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-purple-500/10 border border-gray-200/50 p-6 hover:shadow-xl hover:shadow-purple-500/20 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/5 rounded-full -mr-16 -mt-16"></div>
+          <div className="relative">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-14 h-14 bg-linear-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-purple-500/30 group-hover:scale-110 transition-transform">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
+              </div>
             </div>
+            <p className="text-sm font-medium text-gray-600 mb-1">Pembayaran Cash</p>
+            <p className="text-3xl font-bold bg-linear-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">{formatCurrency(report.cash_amount)}</p>
           </div>
-          <p className="text-sm text-gray-600 mb-1">Pembayaran Cash</p>
-          <p className="text-2xl font-bold text-gray-900">{formatCurrency(report.cash_amount)}</p>
         </div>
 
         {/* Transfer */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow">
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-              <svg className="w-6 h-6 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
-              </svg>
+        <div className="group bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg shadow-orange-500/10 border border-gray-200/50 p-6 hover:shadow-xl hover:shadow-orange-500/20 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/5 rounded-full -mr-16 -mt-16"></div>
+          <div className="relative">
+            <div className="flex items-center justify-between mb-4">
+              <div className="w-14 h-14 bg-linear-to-br from-orange-500 to-orange-600 rounded-xl flex items-center justify-center shadow-lg shadow-orange-500/30 group-hover:scale-110 transition-transform">
+                <svg className="w-7 h-7 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+                </svg>
+              </div>
             </div>
+            <p className="text-sm font-medium text-gray-600 mb-1">Pembayaran Transfer</p>
+            <p className="text-3xl font-bold bg-linear-to-r from-orange-600 to-orange-700 bg-clip-text text-transparent">{formatCurrency(report.transfer_amount)}</p>
           </div>
-          <p className="text-sm text-gray-600 mb-1">Pembayaran Transfer</p>
-          <p className="text-2xl font-bold text-gray-900">{formatCurrency(report.transfer_amount)}</p>
         </div>
       </div>
 
       {/* Chart & Top Products */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Penjualan per Jam Chart */}
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">Penjualan per Jam (Hari Ini)</h2>
+        <div className="lg:col-span-2 bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-200/50 p-6 hover:shadow-xl transition-shadow">
+          <h2 className="text-xl font-bold bg-linear-to-r from-gray-800 to-gray-900 bg-clip-text text-transparent mb-6">Penjualan per Jam (Hari Ini)</h2>
           {chartData.length > 0 ? (
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={chartData}>
@@ -173,8 +189,8 @@ function Dashboard() {
         </div>
 
         {/* Top 5 Products */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h2 className="text-lg font-bold text-gray-900 mb-4">Top 5 Produk</h2>
+        <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-200/50 p-6 hover:shadow-xl transition-shadow">
+          <h2 className="text-xl font-bold bg-linear-to-r from-gray-800 to-gray-900 bg-clip-text text-transparent mb-6">Top 5 Produk</h2>
           {topProducts.length > 0 ? (
             <div className="space-y-4">
               {topProducts.map((product, index) => (
@@ -208,9 +224,9 @@ function Dashboard() {
       </div>
 
       {/* Recent Transactions */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-gray-900">Transaksi Terbaru</h2>
+      <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-gray-200/50 p-6 hover:shadow-xl transition-shadow">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-xl font-bold bg-linear-to-r from-gray-800 to-gray-900 bg-clip-text text-transparent">Transaksi Terbaru</h2>
           <Link
             to="/transactions"
             className="text-sm text-blue-600 hover:text-blue-700 font-medium"
